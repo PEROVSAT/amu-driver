@@ -77,7 +77,8 @@ amu repeat_sweep 30
 
 `amu repeat_sweep <count> [delay_ms]` triggers that many sweeps and prints each
 IV curve. A line of `--------` separates sweeps. `delay_ms` waits that long
-between sweeps.
+between sweeps. A trigger timeout is printed as a warning. The command then keeps reading
+the IV curve until it arrives, and stops only if that read still fails.
 
 Switch the AMU supply off and on externally to test recovery, then repeat the
 commands. `amu probe` performs one revision read. `amu wait_ready 0 0` checks

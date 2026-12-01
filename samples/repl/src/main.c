@@ -313,6 +313,11 @@ static int cmd_get_sweep_iv(const struct shell *sh, size_t argc, char **argv)
 	return 0;
 }
 
+/* amu_get_sweep_iv() stops after 1s while the command register is nonzero.
+ * A bench sweep can outlast both that and the trigger wait.
+ */
+#define REPEAT_SWEEP_IV_ATTEMPTS 30
+
 static int cmd_repeat_sweep(const struct shell *sh, size_t argc, char **argv)
 {
 	amu_t *dev = sh_amu(sh);
@@ -341,12 +346,19 @@ static int cmd_repeat_sweep(const struct shell *sh, size_t argc, char **argv)
 		shell_print(sh, "sweep %u", n);
 
 		ret = amu_trigger_sweep(dev);
-		if (ret < 0) {
+		if (ret == -ETIMEDOUT) {
+			shell_warn(sh, "sweep %u: trigger timed out, waiting for IV", n);
+		} else if (ret < 0) {
 			shell_error(sh, "sweep %u/%u failed", n, count);
 			return sh_ret(sh, ret);
 		}
 
-		ret = amu_get_sweep_iv(dev, &iv);
+		for (i = 0; i < REPEAT_SWEEP_IV_ATTEMPTS; i++) {
+			ret = amu_get_sweep_iv(dev, &iv);
+			if (ret != -ETIMEDOUT) {
+				break;
+			}
+		}
 		if (ret < 0) {
 			shell_error(sh, "sweep %u/%u failed", n, count);
 			return sh_ret(sh, ret);
