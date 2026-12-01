@@ -72,7 +72,12 @@ amu wait_ready 5000 10
 amu apply_dt_config
 amu get_config
 amu trigger_sweep
+amu repeat_sweep 30
 ```
+
+`amu repeat_sweep <count> [delay_ms]` triggers that many sweeps and prints each
+IV curve. A line of `--------` separates sweeps. `delay_ms` waits that long
+between sweeps.
 
 Switch the AMU supply off and on externally to test recovery, then repeat the
 commands. `amu probe` performs one revision read. `amu wait_ready 0 0` checks

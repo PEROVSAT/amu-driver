@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include <zephyr/device.h>
+#include <zephyr/kernel.h>
 #include <zephyr/shell/shell.h>
 
 #include <amu.h>
@@ -312,6 +313,63 @@ static int cmd_get_sweep_iv(const struct shell *sh, size_t argc, char **argv)
 	return 0;
 }
 
+static int cmd_repeat_sweep(const struct shell *sh, size_t argc, char **argv)
+{
+	amu_t *dev = sh_amu(sh);
+	psp_sweep_points iv;
+	uint32_t count;
+	uint32_t delay_ms = 0;
+	uint32_t n;
+	int ret;
+	int i;
+
+	if (dev == NULL) {
+		return -ENODEV;
+	}
+
+	if (parse_u32(argv[1], &count) < 0 || count == 0) {
+		shell_error(sh, "invalid count");
+		return -EINVAL;
+	}
+
+	if (argc > 2 && (parse_u32(argv[2], &delay_ms) < 0 || delay_ms > (uint32_t)INT32_MAX)) {
+		shell_error(sh, "invalid delay");
+		return -EINVAL;
+	}
+
+	for (n = 0; n < count; n++) {
+		shell_print(sh, "sweep %u", n);
+
+		ret = amu_trigger_sweep(dev);
+		if (ret < 0) {
+			shell_error(sh, "sweep %u/%u failed", n, count);
+			return sh_ret(sh, ret);
+		}
+
+		ret = amu_get_sweep_iv(dev, &iv);
+		if (ret < 0) {
+			shell_error(sh, "sweep %u/%u failed", n, count);
+			return sh_ret(sh, ret);
+		}
+
+		shell_print(sh, "i voltage current");
+		for (i = 0; i < PSP_IV_POINTS; i++) {
+			shell_print(sh, "%d %f %f", i, (double)iv.voltage[i],
+				    (double)iv.current[i]);
+		}
+
+		if (n + 1 < count) {
+			shell_print(sh, "--------");
+			if (delay_ms != 0) {
+				k_msleep((int32_t)delay_ms);
+			}
+		}
+	}
+
+	shell_print(sh, "completed: %u", count);
+	return 0;
+}
+
 static int cmd_dac_enable(const struct shell *sh, size_t argc, char **argv)
 {
 	amu_t *dev = sh_amu(sh);
@@ -384,6 +442,8 @@ SHELL_STATIC_SUBCMD_SET_CREATE(
 	SHELL_CMD_ARG(trigger_sweep, NULL, "Trigger an IV sweep", cmd_trigger_sweep, 1, 0),
 	SHELL_CMD_ARG(get_sweep_meta, NULL, "Read sweep metadata", cmd_get_sweep_meta, 1, 0),
 	SHELL_CMD_ARG(get_sweep_iv, NULL, "Read sweep IV points", cmd_get_sweep_iv, 1, 0),
+	SHELL_CMD_ARG(repeat_sweep, NULL, "Run N IV sweeps: <count> [delay_ms]", cmd_repeat_sweep,
+		      2, 1),
 	SHELL_CMD_ARG(dac_enable, NULL, "Set DAC voltage and enable: <voltage>", cmd_dac_enable, 2,
 		      0),
 	SHELL_CMD_ARG(dac_disable, NULL, "Disable DAC", cmd_dac_disable, 1, 0),
